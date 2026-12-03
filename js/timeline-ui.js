@@ -16,6 +16,7 @@ const PAD = 14; // px of breathing room at each end of the timeline
  * @param opts.selectTrack (id) => void   a track's header or row was clicked
  * @param opts.toggleKey   (id) => void   a track's key button was clicked
  * @param opts.onEdit      (what) => void keyframes changed
+ * @param opts.onSelect    () => void     the keyframe selection changed
  */
 export function createTimelineUI(opts) {
   const main = $('tlMain');
@@ -600,6 +601,28 @@ export function createTimelineUI(opts) {
     for (const el of tracksEl.querySelectorAll('.tl-key')) {
       el.classList.toggle('sel', el.dataset.track === selTrack && sel.has(el.dataset.id));
     }
+    opts.onSelect?.();
+  }
+
+  /**
+   * Move the selected keyframes so the first lands at time t (the others keep
+   * their spacing, and the group stays inside the timeline). Returns the
+   * first key's new time, or null if nothing is selected.
+   */
+  function moveSelectedTo(t) {
+    if (!selTrack) return null;
+    const tr = view(selTrack);
+    const moving = tr.keyframes.filter((k) => sel.has(k.id));
+    if (!moving.length) return null;
+    const anim = opts.getAnim();
+    const starts = moving.map((k) => k.t);
+    let dt = snapTime(anim, t) - starts[0];
+    dt = Math.max(-Math.min(...starts), Math.min(anim.duration - Math.max(...starts), dt));
+    moving.forEach((k, i) => moveKey(tr, k.id, starts[i] + dt));
+    for (const k of moving) resolveOverlaps(tr, k.id);
+    render();
+    opts.onEdit('move');
+    return moving[0].t;
   }
 
   new ResizeObserver(render).observe(main);
@@ -608,6 +631,13 @@ export function createTimelineUI(opts) {
     render,
     updatePlayhead,
     select,
+    moveSelectedTo,
+    /** Time of the first selected keyframe (null if none). */
+    get selectedTime() {
+      if (!selTrack) return null;
+      const k = view(selTrack).keyframes.find((x) => sel.has(x.id));
+      return k ? k.t : null;
+    },
     /** Selected keyframe ids, in time order. */
     get selectedIds() {
       return selTrack ? view(selTrack).keyframes.filter((k) => sel.has(k.id)).map((k) => k.id) : [];

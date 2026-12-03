@@ -726,7 +726,21 @@ input[type=range]::-moz-range-thumb {
 .transport .play { width: 32px; height: 30px; background: var(--bg3); color: var(--text); margin: 0 2px; }
 .transport .play:hover { background: var(--bg4); }
 .transport .play svg { width: 18px; height: 18px; }
-.timecode { color: var(--hot); margin: 0 4px 0 12px; font-size: 12px; letter-spacing: .02em; }
+.timecode {
+  width: calc(11ch + 16px);
+  margin: 0 4px 0 8px;
+  padding: 2px 4px;
+  border: 1px solid transparent;
+  border-radius: 5px;
+  background: transparent;
+  color: var(--hot);
+  font: 12px var(--mono);
+  letter-spacing: .02em;
+  cursor: text;
+}
+.timecode:hover { border-color: var(--line); }
+.timecode:focus { outline: none; border-color: var(--accent); background: var(--bg0); color: var(--text); }
+.timecode.key-mode { color: #ffcc4d; }
 .tc-sep { color: var(--text-faint); margin: 0 2px; }
 .transport .hot { color: var(--text-dim); }
 .tc-unit { color: var(--text-faint); font-size: 11px; margin-left: 4px; }

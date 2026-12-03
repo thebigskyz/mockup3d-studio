@@ -17,6 +17,50 @@ function timecode(t, fps = anim.fps) {
   return [h, m, s, f].map((x) => String(x).padStart(2, '0')).join(':');
 }
 
+/**
+ * Read a typed time: plain seconds ("9", "9.5", "9.5s") or a timecode read
+ * from the right (ff, ss:ff, mm:ss:ff, hh:mm:ss:ff). NaN if it isn't one.
+ */
+function parseTime(text, fps = anim.fps) {
+  const v = text.trim().replace(/s$/i, '');
+  if (!v.includes(':')) return v === '' ? NaN : Number(v);
+  const [f = 0, s = 0, m = 0, h = 0] = v.split(':').reverse().map((x) => (x === '' ? 0 : Number(x)));
+  return h * 3600 + m * 60 + s + f / fps;
+}
+
+// The timecode is a field: type a time to move the playhead there, or, with
+// keyframes selected, to move them there.
+const timeField = $('timeLabel');
+const keyMode = () => !playing && timelineUI.selectedTime != null;
+let cancelTime = false;
+timeField.addEventListener('focus', () => {
+  if (playing) play(false);
+  timeField.value = timecode(keyMode() ? timelineUI.selectedTime : playhead);
+  timeField.select();
+});
+timeField.addEventListener('keydown', (e) => {
+  e.stopPropagation(); // typing here shouldn't trigger app shortcuts
+  if (e.key === 'Enter') timeField.blur();
+  if (e.key === 'Escape') {
+    cancelTime = true;
+    timeField.blur();
+  }
+});
+timeField.addEventListener('blur', () => {
+  const t = parseTime(timeField.value);
+  if (!cancelTime && Number.isFinite(t)) {
+    const clamped = snapTime(anim, Math.max(0, t));
+    if (keyMode()) {
+      const at = timelineUI.moveSelectedTo(clamped);
+      if (at != null) setTime(at);
+    } else {
+      setTime(clamped);
+    }
+  }
+  cancelTime = false;
+  syncTransport();
+});
+
 $('playBtn').addEventListener('click', () => play());
 $('toStart').addEventListener('click', () => setTime(0));
 $('toEnd').addEventListener('click', () => setTime(anim.duration));
@@ -63,7 +107,12 @@ $('fpsCustom').addEventListener('keydown', (e) => {
 $('fpsCustom').addEventListener('blur', () => closeFpsCustom(true));
 
 export function syncTransport() {
-  $('timeLabel').textContent = timecode(playhead);
+  const km = keyMode();
+  timeField.classList.toggle('key-mode', km);
+  timeField.title = km
+    ? 'Selected keyframe: type a time to move it there (seconds, or hh:mm:ss:ff)'
+    : 'Playhead: type a time to jump there (seconds, or hh:mm:ss:ff)';
+  if (document.activeElement !== timeField) timeField.value = timecode(playhead);
   $('playBtn').querySelector('use').setAttribute('href', playing ? '#i-pause' : '#i-play');
   $('loopBtn').classList.toggle('on', anim.loop);
   // Frame-rate menu: presets, the current custom rate (if any), then Custom…

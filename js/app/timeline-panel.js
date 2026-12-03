@@ -48,5 +48,6 @@ export function initTimelineUI() {
       syncTransport();
       saveSoon();
     },
+    onSelect: () => syncTransport(),
   });
 }
